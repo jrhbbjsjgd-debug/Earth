@@ -561,5 +561,100 @@
             updateCartUI();
         });
     </script>
+    <!-- لوحة إضافة منتجات خاصة بالمالك (مخفية برقم سري) -->
+<div id="owner-add-btn" style="display:none;position:fixed;bottom:20px;left:20px;z-index:9999;">
+  <button onclick="openOwnerModal()" style="background:#b45309;color:#fff;padding:12px 16px;border-radius:12px;border:0;font-weight:700;">
+    + إضافة منتج
+  </button>
+</div>
+
+<div id="owner-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:10000;align-items:center;justify-content:center;padding:16px;">
+  <div style="background:#fff;color:#111;width:100%;max-width:420px;border-radius:16px;padding:18px;">
+    <h3 style="margin:0 0 12px;">إضافة منتج جديد</h3>
+    <input id="p-name" placeholder="اسم المنتج" style="width:100%;padding:10px;margin-bottom:8px;border:1px solid #ccc;border-radius:8px;">
+    <input id="p-price" placeholder="السعر (مثال: 25 د.ب)" style="width:100%;padding:10px;margin-bottom:8px;border:1px solid #ccc;border-radius:8px;">
+    <input id="p-img" placeholder="رابط صورة المنتج (اختياري)" style="width:100%;padding:10px;margin-bottom:12px;border:1px solid #ccc;border-radius:8px;">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button onclick="saveOwnerProduct()" style="flex:1;background:#111;color:#fff;padding:10px;border:0;border-radius:8px;">حفظ</button>
+      <button onclick="exportOwnerProducts()" style="background:#e5e7eb;color:#111;padding:10px;border:0;border-radius:8px;">تصدير JSON</button>
+      <button onclick="closeOwnerModal()" style="background:#fee2e2;color:#991b1b;padding:10px;border:0;border-radius:8px;">إغلاق</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const OWNER_PIN = "2026"; // غيّر الرمز السري
+  const STORAGE_KEY = "earth_owner_products_v1";
+  let taps = 0, tapTimer = null;
+
+  function getProducts() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); } catch { return []; }
+  }
+
+  function renderOwnerProducts() {
+    const list = getProducts();
+    if (!list.length) return;
+    let grid = document.querySelector("#products-grid, .products-grid, [data-products]");
+    if (!grid) {
+      grid = document.createElement("section");
+      grid.id = "earth-custom-products";
+      grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;padding:20px;";
+      document.body.prepend(grid);
+    }
+    grid.querySelectorAll(".owner-added-card").forEach(el => el.remove());
+    list.forEach(p => {
+      const card = document.createElement("div");
+      card.className = "owner-added-card";
+      card.style.cssText = "border:1px solid #e5e7eb;border-radius:12px;padding:12px;background:#fff;color:#111;";
+      card.innerHTML = `${p.img ? `<img src="${p.img}" alt="${p.name}" style="width:100%;height:160px;object-fit:cover;border-radius:8px;margin-bottom:8px;">` : ""}
+        <div style="font-weight:700;">${p.name}</div>
+        <div style="color:#b45309;margin-top:4px;">${p.price}</div>`;
+      grid.appendChild(card);
+    });
+  }
+
+  window.openOwnerModal = () => { document.getElementById("owner-modal").style.display = "flex"; };
+  window.closeOwnerModal = () => { document.getElementById("owner-modal").style.display = "none"; };
+  window.saveOwnerProduct = () => {
+    const name = document.getElementById("p-name").value.trim();
+    const price = document.getElementById("p-price").value.trim();
+    const img = document.getElementById("p-img").value.trim();
+    if (!name || !price) return alert("اكتب اسم المنتج والسعر");
+    const list = getProducts();
+    list.push({ name, price, img });
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    document.getElementById("p-name").value = "";
+    document.getElementById("p-price").value = "";
+    document.getElementById("p-img").value = "";
+    closeOwnerModal();
+    renderOwnerProducts();
+  };
+  window.exportOwnerProducts = () => {
+    const blob = new Blob([JSON.stringify(getProducts(), null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "products.json";
+    a.click();
+  };
+
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("#owner-modal, #owner-add-btn")) return;
+    taps++;
+    clearTimeout(tapTimer);
+    tapTimer = setTimeout(() => { taps = 0; }, 1200);
+    if (taps >= 5) {
+      taps = 0;
+      const pin = prompt("رمز المالك:");
+      if (pin === OWNER_PIN) {
+        document.getElementById("owner-add-btn").style.display = "block";
+        openOwnerModal();
+      }
+    }
+  });
+
+  renderOwnerProducts();
+})();
+</script>
 </body>
 </html>
